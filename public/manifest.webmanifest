@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "mere",
+  "short_name": "mere",
+  "description": "A little space for daily art, positive notes and quiet sounds.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#e4f1fa",
+  "theme_color": "#e4f1fa",
+  "lang": "en",
+  "categories": ["lifestyle", "entertainment"],
+  "icons": [
+    { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any" },
+    { "src": "/maskable.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Surprise me", "url": "/?view=surprise" },
+    { "name": "Saved posts", "url": "/?view=saved" }
+  ]
+}

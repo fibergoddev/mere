@@ -1,0 +1,65 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import {mkdirSync} from 'node:fs'
+mkdirSync('tmp',{recursive:true})
+const url = process.argv[2] || 'http://127.0.0.1:4175/'
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
+try{
+  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+  const p=await ctx.newPage()
+  p.setDefaultTimeout(6500)
+  p.on('pageerror',e=>console.log('ERROR',e))
+  p.on('response',r=>{if(r.status()>=400) console.log(r.status(),r.url())})
+  const button=name=>p.getByRole('button',{name,exact:true}).first()
+  await p.goto(url,{waitUntil:'load',timeout:30000})
+  await button('More options').click()
+  await p.getByText('Ready offline').waitFor({timeout:65000})
+  const assets = await p.evaluate(async ()=>{
+    const name = (await caches.keys()).find(n=>n.startsWith('mere-v-'))
+    const cache = await caches.open(name)
+    return (await cache.keys()).map(r=>new URL(r.url).pathname)
+  })
+  assert.equal(assets.filter(a=>a.startsWith('/art/')).length,271)
+  console.log('Cached files',assets.length)
+  const cdp=await ctx.newCDPSession(p)
+  const eligibility=await cdp.send('Page.getInstallabilityErrors')
+  console.log('Installability',eligibility)
+  assert.equal(eligibility.installabilityErrors.length,0)
+  await p.waitForTimeout(350)
+  await p.screenshot({path:'tmp/options.png'})
+  await button('Close options').click()
+  await ctx.setOffline(true)
+  await p.reload({waitUntil:'load'})
+  await button('More options').click()
+  await button('Surprise me').click()
+  const surprise = p.locator('dialog')
+  await surprise.waitFor()
+  const artwork=new Set()
+  for(let i=0;i<3;i++) {
+    await surprise.locator('img').evaluate(img=>img.decode())
+    await p.waitForTimeout(350)
+    artwork.add(await surprise.locator('img').getAttribute('src'))
+    await p.screenshot({path:'tmp/bonus'+i+'.png'})
+    if(i<2) await button('Another surprise').click()
+  }
+  assert.equal(artwork.size,3)
+  await surprise.getByLabel('Save',{exact:true}).click()
+  await button('Close').click()
+  await p.goto(url+'?view=saved')
+  assert.equal(await p.locator('article .art img').first().getAttribute('src'),[...artwork][2])
+  await p.goto(url+'?post=s2026-12-17-1')
+  await surprise.locator('img').evaluate(img=>img.decode())
+  assert.ok((await surprise.textContent()).includes('17 December 2026'))
+  await button('Close').click()
+  await button('Sounds').click()
+  await button('Play sound').click()
+  await button('Pause sound').click()
+  await button('Close sounds').click()
+  for(let i=0;i<12;i++){
+    await p.locator('main').evaluate(el=>el.scrollTop+=document.querySelector('.ruler').getBoundingClientRect().height)
+    await p.waitForTimeout(110)
+  }
+  await p.locator('article img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())))
+  console.log('Offline reload, surprises, saved shortcut, share, sound and feed passed')
+} finally { await browser.close() }
+
